@@ -57,7 +57,7 @@
 <div class="mx-auto max-w-[520px] min-h-[100dvh] flex flex-col">
 
   <!-- 固定ヘッダー -->
-  <header class="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] z-40
+  <header id="appHeader" class="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] z-40
                  bg-gradient-to-r from-slate-950 via-blue-900 to-cyan-700 text-white shadow-lg">
     <div class="px-4 pt-2.5 pb-2 flex items-center justify-between">
       <div class="leading-tight">
@@ -114,8 +114,6 @@
         </div>
       </div>
     </div>
-
-    <section id="headingChoicePanel" aria-label="次回の出題見出し" class="hidden mt-3 mb-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3"></section>
 
     <!-- 題完了の選択パネル -->
     <div id="secDoneBox" class="hidden flex-1 flex-col items-center justify-center gap-4 text-center min-h-[50vh]">
@@ -264,6 +262,11 @@
   <footer id="footerBar" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] z-40
                  bg-white/90 dark:bg-slate-900/90 backdrop-blur border-t border-slate-200 dark:border-slate-800
                  px-3 pt-2.5" style="padding-bottom: calc(10px + var(--safe-bottom));">
+    <details id="headingChoiceMenu" class="hidden relative mb-1 text-[11px] text-slate-600 dark:text-slate-300">
+      <summary class="cursor-pointer w-fit py-1">次回の出題見出し</summary>
+      <section id="headingChoicePanel" aria-label="次回の出題見出し" class="absolute bottom-full left-0 right-0 mb-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg p-2"></section>
+    </details>
+    <div id="quizControls">
     <div class="flex items-center justify-between gap-2 mb-1.5">
       <button id="undoBtn" onclick="undo()" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 pressable" disabled>↩ 戻る</button>
       <button onclick="skipQuestion()" class="text-[10px] px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 pressable">⏩ この問題をスキップ</button>
@@ -273,6 +276,7 @@
     <div id="judgeBtns" class="hidden grid grid-cols-2 gap-3">
       <button onclick="judge(false)" class="py-3.5 bg-red-600 text-white rounded-2xl font-bold text-base shadow-lg pressable">✗ 不正解</button>
       <button onclick="judge(true)" class="py-3.5 bg-gradient-to-r from-emerald-500 to-green-500 text-white rounded-2xl font-bold text-base shadow-lg pressable">✓ 正解</button>
+    </div>
     </div>
   </footer>
 
@@ -363,7 +367,7 @@
 
 <script type="text/plain" id="ankiAppSource">
 'use strict';
-const APP_VER = 'v15';
+const APP_VER = 'v16';
 // 番号と見出し名の間に空白が必要。空白の後に枝番号が続く場合も本文中の参照。
 const JUMIN_TOP_HEADING = /^[ \t　]*(?:〔[ \t　]*([0-9０-９]+)[ \t　]*〕|[\[［][ \t　]*([0-9０-９]+)[ \t　]*[\]］])(?=[ \t　]|$)(?![ \t　]*(?:[⑴-⒇]|[（(][ \t　]*[0-9０-９]+[ \t　]*[）)]))[ \t　]*(.*)$/u;
 const HEADING_ORDER_REVISION = 1;
@@ -626,9 +630,7 @@ function showTab(name) {
     const on = b.dataset.tab === name;
     b.className = 'tabbtn px-2.5 py-1.5 rounded-lg pressable ' + (on ? 'bg-white/25 font-bold' : 'opacity-75');
   });
-  // フッターは出題カード表示中のみ（完了パネル中は隠す）
-  const quizActive = name === 'quiz' && !$('quizBox').classList.contains('hidden');
-  $('footerBar').classList.toggle('hidden', !quizActive);
+  syncQuizFooter();
   if (name === 'pillar') renderPillarStart();
   if (name === 'stats') { renderStats(); refreshAnalytics(); }
   if (name === 'range') renderRange();
@@ -1115,15 +1117,14 @@ function renderHeadingChoices(section) {
     if(a.startsWith('n:')&&b.startsWith('n:'))return +a.slice(2)-+b.slice(2);
     return a.localeCompare(b,'ja');
   });
-  panel.classList.toggle('hidden',!entries.length);if(!entries.length)return;
+  $('headingChoiceMenu').classList.toggle('hidden',!entries.length);if(!entries.length)return;
   if(headingChoiceSection!==section){headingChoiceSection=section;appStorage.setItem('headingChoiceLastSectionV1',section);}
   const excluded=headingChoicePreferences()[section]||[],count=entries.filter(([id])=>!excluded.includes(id)).length;
   const encode=value=>encodeURIComponent(value).replace(/'/g,'%27');
   const display=heading=>typeof headingDisplayText==='function'?displayHeadingLabel(headingDisplayText(heading,section)):heading;
-  panel.innerHTML=`<div class="flex items-center gap-2 flex-wrap"><h3 class="font-bold text-sm">次回の出題見出し（問題${esc(section)}）</h3><span class="text-xs text-slate-500">${count}/${entries.length}選択</span><button type="button" onclick="setAllHeadingChoices(true)" class="ml-auto px-2 py-1 text-xs underline">全選択</button><button type="button" onclick="setAllHeadingChoices(false)" class="px-2 py-1 text-xs underline">全解除</button></div>
-    <p class="text-[11px] text-slate-500 mt-1">チェックのある大見出しだけ出題します。変更は次回の再開・再取得・復習開始から反映し、今の出題は変えません。</p>
-    <div class="mt-2 space-y-1 max-h-44 overflow-y-auto">${entries.map(([id,label])=>`<label class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs cursor-pointer"><input type="checkbox" ${excluded.includes(id)?'':'checked'} data-section="${encode(section)}" data-heading="${encode(id)}" onchange="toggleHeadingChoice(this)" class="mt-0.5 shrink-0"><span>${esc(display(label))}</span></label>`).join('')}</div>
-    <p id="headingChoiceSaveStatus" role="status" class="text-[11px] mt-1 text-slate-500">${!count?'この題は次回出題されません。再開するには見出しを選択してください。':'選択はこの端末・この科目に保存されます。新しい見出しは初期状態で選択されます。'}</p>`;
+  panel.innerHTML=`<div class="px-1 text-slate-500">問題${esc(section)} · ${count}/${entries.length}選択</div>
+    <div class="max-h-[min(28dvh,10rem)] overflow-y-auto overscroll-contain">${entries.map(([id,label])=>`<label class="flex items-center gap-1.5 px-1 py-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"><input type="checkbox" ${excluded.includes(id)?'':'checked'} data-section="${encode(section)}" data-heading="${encode(id)}" onchange="toggleHeadingChoice(this)" class="shrink-0"><span>${esc(display(label))}</span></label>`).join('')}</div>
+    <p id="headingChoiceSaveStatus" role="status" class="text-slate-500">${!count?'この題は次回出題されません。':''}</p>`;
 }
 async function storeHeadingChoices(section,excluded) {
   const pref=headingChoicePreferences();
@@ -1158,7 +1159,7 @@ function saveState() {
       holeSyncRevision: HOLE_SYNC_REVISION, headingOrderRevision: HEADING_ORDER_REVISION, stateMeta: stateMeta(),
       date: todayStr(), range: appStorage.getItem('rangeSel') || 'null',
       headingChoiceSignature: activeHeadingChoiceSignature,
-      cardIds: main.cards.map(c => c.id), queueIdx: main.queueIdx, cardBank: packEditionCards(baseCards), sessionResults,
+      cardIds: main.cards.map(c => c.id), queueIdx: main.queueIdx, cardBank: packEditionCards(baseCards), sessionResults: scoped ? scopedSaved.sessionResults : sessionResults,
       wrongIds: wrongCards.map(c => c.id), streak,
     }));
     saveState._warned = false;
@@ -1639,12 +1640,15 @@ function renderCard() {
   $('qCard').classList.remove('card-in');
   void $('qCard').offsetWidth;
   $('qCard').classList.add('card-in');
+  $('headingChoiceMenu').open = false;
+  $('quizControls').classList.remove('hidden');
   $('qScroll').scrollTop = 0;
-  // 〔？〕が見える位置までスクロール
-  setTimeout(() => {
+  // 本文だけをスクロールし、ページや固定フッターを動かさない。
+  requestAnimationFrame(() => {
+    if (cards[queueIdx] !== c) return;
     const el = $('qText').querySelector('.blink');
-    if (el) el.scrollIntoView({ block: 'center', behavior: 'instant' });
-  }, 50);
+    if (el) scrollToQuizHole(el);
+  });
   $('revealBtn').classList.remove('hidden');
   $('judgeBtns').classList.add('hidden');
   $('footerBar').classList.remove('hidden');
@@ -1652,10 +1656,36 @@ function renderCard() {
 }
 
 function updateProgress() {
-  const done = Math.min(queueIdx, cards.length);
-  $('progressText').textContent = `${done} / ${cards.length}` + (inWrongReview ? '（復習中）' : '');
+  const done = Math.max(0, Math.min(queueIdx, cards.length,
+    Object.values(sessionResults).reduce((n, s) => n + (+s.ok || 0) + (+s.ng || 0), 0)));
+  const skipped = Math.max(0, Math.min(queueIdx, cards.length) - done);
+  $('progressText').textContent = `${done}/${cards.length}` + (skipped ? `（飛ばし${skipped}）` : '');
   $('progressBar').style.width = (cards.length ? done / cards.length * 100 : 0) + '%';
   $('streak').textContent = streak;
+}
+
+function syncQuizFooter() {
+  const onQuiz = !$('view-quiz').classList.contains('hidden');
+  const active = !$('quizBox').classList.contains('hidden');
+  const done = ['secDoneBox', 'doneBox'].some(id => !$(id).classList.contains('hidden'));
+  $('quizControls').classList.toggle('hidden', !active);
+  $('footerBar').classList.toggle('hidden', !onQuiz || (!active && (!done || $('headingChoiceMenu').classList.contains('hidden'))));
+  if (!onQuiz) $('headingChoiceMenu').open = false;
+}
+
+function showHeadingChoiceFooter(section) {
+  renderHeadingChoices(section);
+  $('headingChoiceMenu').open = false;
+  syncQuizFooter();
+}
+
+function scrollToQuizHole(el) {
+  const sc = $('qScroll');
+  const box = sc.getBoundingClientRect();
+  const hole = el.getClientRects()[0] || el.getBoundingClientRect();
+  const bottom = Math.min(box.bottom, $('footerBar').getBoundingClientRect().top);
+  if (bottom <= box.top) return;
+  sc.scrollTop += hole.top + hole.height / 2 - (box.top + bottom) / 2;
 }
 
 // 本文中の伏せ字●をタップしたら、その穴の正解を吹き出しで表示（前問の確認用）
@@ -1723,18 +1753,10 @@ function reveal() {
       // 横: 穴の左端に合わせ、画面内にクランプ
       let left = Math.min(Math.max(r.left, 12), vw - pw - 12);
       // 縦: 穴の上。入らなければ下。
-      const headerH = 70;
-      // 常に穴の上に表示。上に入らないときだけスクロールで余白を作って上に出す
-      let top = r.top - ph - 10;
-      let below = false;
-      if (top < headerH) {
-        const sc = $('qScroll');
-        sc.scrollTop -= (headerH - top);
-        const rr = el.getClientRects();
-        const r2 = rr.length ? rr[0] : el.getBoundingClientRect();
-        top = r2.top - ph - 10;
-        if (top < headerH) { top = r2.bottom + 10; below = true; }
-      }
+      const headerH = $('appHeader').getBoundingClientRect().bottom + 8;
+      const below = r.top - ph - 10 < headerH;
+      const footerTop = $('footerBar').getBoundingClientRect().top;
+      const top = Math.max(headerH, Math.min(below ? r.bottom + 10 : r.top - ph - 10, footerTop - ph - 8));
       pop.style.left = left + 'px';
       pop.style.top = top + 'px';
       // しっぽを穴の中央に向ける
@@ -1751,8 +1773,7 @@ function reveal() {
       }
       pop.style.visibility = 'visible';
     };
-    requestAnimationFrame(place);
-    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    scrollToQuizHole(el);
     requestAnimationFrame(place);
     // スクロールに追従
     const sc = $('qScroll');
@@ -1795,6 +1816,7 @@ function updateUndoBtn() {
   b.classList.toggle('opacity-40', undoStack.length === 0);
 }
 function undo() {
+  if (judge._advancePending || judge._waiting) return;
   const u = undoStack.pop();
   if (!u) return;
   const c = cards[u.idx];
@@ -1847,6 +1869,7 @@ function undo() {
 }
 
 function judge(ok) {
+  if (judge._advancePending || judge._waiting) return;
   const c = cards[queueIdx];
   if (!c) return;
   if (!guardCardSource(c, '採点結果の保存')) return;
@@ -1914,8 +1937,16 @@ function judge(ok) {
     }
   }
   queueIdx++;
+  judge._advancePending = true;
+  document.querySelectorAll('#judgeBtns button').forEach(button => { button.disabled = true; });
+  updateProgress();
   saveState();
-  setTimeout(advance, ok ? 300 : 800);
+  setTimeout(() => {
+    judge._advancePending = false;
+    document.querySelectorAll('#judgeBtns button').forEach(button => { button.disabled = false; });
+    advance();
+    syncQuizFooter();
+  }, ok ? 300 : 800);
 }
 
 // 採点後の進行制御：題の境界で完了パネルを表示
@@ -1947,7 +1978,7 @@ function showSectionDone(sec) {
   $('continueBtn').textContent = (queueIdx >= cards.length) ? '✅ 完了画面へ' : '➡️ 次の題へ進む';
   $('quizBox').classList.add('hidden'); $('quizBox').classList.remove('flex');
   $('secDoneBox').classList.remove('hidden'); $('secDoneBox').classList.add('flex');
-  $('footerBar').classList.add('hidden');
+  showHeadingChoiceFooter(sec);
   showSectionDone._sec = sec;
   showSectionDone._sourceMeta = all[0] && all[0].sourceMeta;
 }
@@ -1972,7 +2003,8 @@ function continueNextSection() {
 function startScoped(list, onDone, label) {
   list=filterSelectedHeadings(list || []);
   if (!list || list.length === 0) { toast('対象がありません', 'bg-slate-600'); return; }
-  scopedSaved = { cards, queueIdx };
+  scopedSaved = { cards, queueIdx, sessionResults };
+  sessionResults = {};
   scopedReturn = onDone;
   scoped = true; inWrongReview = true;
   cards = list.slice(); queueIdx = 0;
@@ -1985,7 +2017,7 @@ function startScoped(list, onDone, label) {
 }
 function endScoped() {
   const ret = scopedReturn;
-  cards = scopedSaved.cards; queueIdx = scopedSaved.queueIdx;
+  cards = scopedSaved.cards; queueIdx = scopedSaved.queueIdx; sessionResults = scopedSaved.sessionResults;
   scoped = false; inWrongReview = false; scopedReturn = null; scopedSaved = null;
   undoStack = []; updateUndoBtn();
   saveState();
@@ -2212,6 +2244,7 @@ function sameSkipHeading(a, b) {
   return !!a && !!b && a.section === b.section && a.heading === b.heading;
 }
 function finishSkip(c, showBoundaryPanel = true) {
+  updateProgress();
   saveState();
   if (scoped && queueIdx >= cards.length) { endScoped(); return; }
   if (showBoundaryPanel && showSecPanels &&
@@ -2223,6 +2256,7 @@ function finishSkip(c, showBoundaryPanel = true) {
   renderCard();
 }
 function skipQuestion() {
+  if (judge._advancePending || judge._waiting) return;
   const c = cards[queueIdx];
   if (!c) return;
   queueIdx++;
@@ -2230,6 +2264,7 @@ function skipQuestion() {
   finishSkip(c);
 }
 function skipItem() {
+  if (judge._advancePending || judge._waiting) return;
   const c = cards[queueIdx];
   if (!c) return;
   const current = questionItem(c);
@@ -2247,6 +2282,7 @@ function skipItem() {
   finishSkip(c, false);
 }
 function skipHeading() {
+  if (judge._advancePending || judge._waiting) return;
   const c = cards[queueIdx];
   if (!c) return;
   let n = 0;
@@ -2257,6 +2293,7 @@ function skipHeading() {
   finishSkip(c);
 }
 function skipSection() {
+  if (judge._advancePending || judge._waiting) return;
   const c = cards[queueIdx];
   if (!c) return;
   let n = 0;
@@ -2270,7 +2307,7 @@ function showDone() {
   $('quizBox').classList.add('hidden'); $('quizBox').classList.remove('flex');
   $('secDoneBox').classList.add('hidden'); $('secDoneBox').classList.remove('flex');
   $('loadingBox').classList.add('hidden');
-  $('footerBar').classList.add('hidden');
+  showHeadingChoiceFooter(cards[queueIdx - 1]?.section || headingChoiceSection);
   $('doneBox').classList.remove('hidden'); $('doneBox').classList.add('flex');
   let ok = 0, ng = 0;
   for (const s of Object.values(sessionResults)) { ok += s.ok; ng += s.ng; }
