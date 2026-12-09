@@ -367,7 +367,7 @@
 
 <script type="text/plain" id="ankiAppSource">
 'use strict';
-const APP_VER = 'v16';
+const APP_VER = 'v17';
 // 番号と見出し名の間に空白が必要。空白の後に枝番号が続く場合も本文中の参照。
 const JUMIN_TOP_HEADING = /^[ \t　]*(?:〔[ \t　]*([0-9０-９]+)[ \t　]*〕|[\[［][ \t　]*([0-9０-９]+)[ \t　]*[\]］])(?=[ \t　]|$)(?![ \t　]*(?:[⑴-⒇]|[（(][ \t　]*[0-9０-９]+[ \t　]*[）)]))[ \t　]*(.*)$/u;
 const HEADING_ORDER_REVISION = 1;
@@ -704,15 +704,57 @@ function prop(p, name, type) {
 // ── 状態 ──
 let cards = [];
 let baseCards = [];     // 当日読み込んだ全カード（復習の母集団）
-// 題ごとのランク（理論マスタDB由来。特A > A+ > A > B > C > 準C）
-const SECTION_RANK = { "1-1": "C", "1-3": "A", "2-2": "特A", "2-3": "特A", "2-4": "特A", "2-5": "B", "2-6": "A", "2-7": "準C", "2-8": "特A", "2-9": "特A", "2-10": "A+", "2-11": "A", "2-13": "特A", "2-14": "特A", "2-15": "B", "2-16": "C", "2-18": "A", "2-19": "特A", "2-20": "C", "2-21": "特A", "2-22": "A+", "2-23": "A", "2-24": "準C", "2-25": "A", "2-27": "B", "2-28": "準C", "3-2": "C", "3-3": "特A", "3-4": "A+", "3-5": "A+", "3-6": "A", "3-7": "A", "3-8": "特A", "4-1": "特A", "4-2": "A", "5-1": "B", "5-2": "C", "5-3": "B", "5-4": "B", "5-6": "特A", "5-7": "特A", "6-1": "A", "6-2": "特A", "6-3": "特A", "6-4": "B", "6-6": "C", "6-7": "A+", "6-8": "B", "6-9": "特A", "7-2": "特A", "7-3": "特A", "7-4": "特A", "7-5": "B", "8-1": "C", "8-2": "特A", "9-1": "準C", "9-2": "C" };
+// 2027年受験 住民税 理論ランク表。問題データの読込みと独立して保持する。
+const SECTION_RANK = Object.freeze({
+  '1-1': 'A',
+  '1-2': 'A',
+  '2-1': 'A',
+  '3-1': 'A',
+  '3-2': '－',
+  '3-3': 'A',
+  '3-4': 'A',
+  '3-5': 'A',
+  '3-6': '－',
+  '4-1': 'B',
+  '4-2': 'B',
+  '4-3': 'B',
+  '4-4': 'B',
+  '4-5': 'B',
+  '5-1': 'A',
+  '5-2': 'B',
+  '5-3': '－',
+  '5-4': '－',
+  '6-1': 'B',
+  '6-2': 'C',
+  '6-3': 'A',
+  '6-4': 'A',
+  '6-5': 'A',
+  '6-6': '－',
+  '6-7': 'B',
+  '7-1': 'C',
+  '8-1': 'C',
+  '9-1': 'C',
+  '9-2': 'C',
+  '10-1': 'C',
+  '10-2': '－',
+  '10-3': '－',
+  '10-4': '－',
+  '10-5': '－',
+});
+const RANK_SCOPE = {
+  '3-3': '〔1〕〔2〕',
+  '3-4': '〔1〕〔2〕〔3〕〔4〕〔6〕〔7〕〔10〕',
+  '6-2': '〔1〕',
+  '8-1': '〔1〕',
+  '9-1': '〔1〕〔2〕〔4〕',
+  '9-2': '〔1〕、〔2〕の⑴・⑵（法人税割の課税標準の算定を除く）',
+  '10-1': '分割基準を除く',
+};
 const RANK_STYLE = {
-  '特A': 'bg-rose-600 text-white',
-  'A+': 'bg-orange-500 text-white',
   'A': 'bg-amber-500 text-white',
   'B': 'bg-sky-600 text-white',
   'C': 'bg-slate-400 text-white',
-  '準C': 'bg-slate-300 text-slate-700',
+  '－': 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300',
 };
 // 複数の題に全く同じ見出しがあるもの（内容が重複しがち→関連リンクで相互参照）
 const HEAD_LINKS = {"納税義務者":["1-1:1","1-2:1"],"課税所得の範囲":["1-1:2","1-2:2"],"課税方法":["1-1:4","1-2:3"],"復興特別所得税":["1-1:5","1-2:4"],"納税地":["1-3:1","7-2:3","7-3:7","7-5:6","7-6:4"],"源泉徴収に係る所得税の納税地":["1-3:3","7-1:2"],"総合課税":["2-3:1","2-5:4","2-15:1","2-20:1"],"非課税":["2-3:2","2-5:3"],"源泉徴収":["2-3:5","2-5:6","2-6:5","7-1:1"],"確定所得申告を要しない場合":["2-3:6","2-5:7","2-6:6","6-3:2"],"給与所得":["2-4:5","2-5:2"],"退職所得":["2-4:6","2-6:2"],"申告分離課税":["2-6:4","2-20:2"],"申告要件":["2-12:2","2-13:4","2-24:3","2-26:2","3-4:2","3-5:2","5-1:2","5-4:2"],"居住用財産の譲渡":["2-13:5","3-6:4","3-7:4"],"適用除外":["2-18:3","5-4:7"],"青色事業専従者給与の必要経費算入":["2-25:2","6-9:6"],"山林所得金額":["3-1:2","3-2:1"],"退職所得金額":["3-1:3","3-2:2"],"上場株式等に係る配当所得等の金額":["3-1:4","3-2:3"],"短期譲渡所得の金額":["3-1:5","3-2:4"],"長期譲渡所得の金額":["3-1:6","3-2:5"],"一般株式等に係る譲渡所得等の金額":["3-1:7","3-2:6"],"上場株式等に係る譲渡所得等の金額":["3-1:8","3-2:7"],"先物取引に係る雑所得等の金額":["3-1:9","3-2:8"],"純損失の繰越控除":["3-4:1","6-9:9"],"純損失の金額":["3-4:3","6-7:5"],"年末調整における控除":["3-8:2","5-4:5"],"扶養親族等の判定の時期":["3-8:3","4-2:10"],"控除限度額":["5-2:3","5-4:8"],"一般の場合":["6-1:1","6-5:1","6-7:1"],"予定納税基準額":["6-1:6","6-2:6"],"処分":["6-2:3","9-2:6"],"死亡の場合":["6-4:1","6-5:2","6-7:3"],"出国の場合":["6-4:2","6-5:3"],"添付書類":["6-8:3","8-1:2"],"復興特別所得税の源泉徴収":["7-1:3","7-2:4","7-3:8","7-5:7","7-6:5"],"源泉徴収義務":["7-3:1","7-5:1","7-6:1"],"源泉徴収を要しない場合":["7-3:2","7-5:2","7-6:3"],"源泉徴収税額":["7-3:3","7-5:3"],"納期の特例":["7-3:6","7-5:5"],"災免法による徴収猶予":["7-3:9","7-6:7"],"給与所得の源泉徴収票":["7-4:6","8-2:1"],"退職所得の源泉徴収票":["7-5:8","8-2:2"],"公的年金等の源泉徴収票":["7-6:6","8-2:3"],"国税通則法の原則":["9-1:1","9-2:1"],"措置法の特則":["9-1:2","9-2:4","9-3:6"],"納付":["9-1:4","9-3:7"],"所得税法の特則":["9-2:3","9-3:5"],"譲渡がなかったものとされる場合":["10-1:2","10-2:2"],"納税猶予":["10-1:3","10-2:3"],"取得価額":["10-1:4","10-2:4"]};
@@ -1337,7 +1379,7 @@ function applyCardCatalog(items, snakeCase = false) {
       item.heads[n] = [n, m[3].replace(/（[^）]*）/g, '').replace(/★+/g, '').trim(), rank];
     }
   }
-  for (const obj of [SECTION_STRUCT, SECTION_HEADINGS, SECTION_RANK])
+  for (const obj of [SECTION_STRUCT, SECTION_HEADINGS])
     Object.keys(obj).forEach(key => delete obj[key]);
   const sectionIds = Object.keys(catalog).sort(tidSort);
   for (const section of sectionIds) {
@@ -1583,7 +1625,7 @@ function renderCard() {
   if (!c) { showDone(); return; }
   renderHeadingChoices(c.section);
   $('qSection').textContent = '問題' + c.section;
-  $('qRank').textContent = c.rank || '';
+  $('qRank').innerHTML = rankBadge(c.section) + (c.rank ? ' ' + esc(c.rank) : '');
   $('qTitle').textContent = c.title;
   $('qHole').textContent = `#穴${c.holeNum}・${c.total > 0 ? Math.round(c.correct / c.total * 100) + '%' : '初'}`;
   // 見出し全体の正答率（この見出しの全穴の累計回答から算出）
@@ -3386,7 +3428,7 @@ const JUMIN_TITLES = {"1-1":"個人の納税義務者（利子割、配当割、
 Object.keys(SECTION_TITLES).forEach(key => delete SECTION_TITLES[key]);
 Object.assign(SECTION_TITLES, JUMIN_TITLES);
 ALL_SECTIONS.splice(0, ALL_SECTIONS.length, ...Object.keys(JUMIN_TITLES).sort(tidSort));
-for (const obj of [SECTION_STRUCT, SECTION_HEADINGS, SECTION_SUB, SECTION_RANK, HEAD_LINKS])
+for (const obj of [SECTION_STRUCT, SECTION_HEADINGS, SECTION_SUB, HEAD_LINKS])
   Object.keys(obj).forEach(key => delete obj[key]);
 function renderRange() {
   const sel = selectedSections() || ALL_SECTIONS;
@@ -3394,7 +3436,7 @@ function renderRange() {
     `<label class="flex items-start gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-0">
       <input type="checkbox" class="rangecb w-4 h-4 mt-0.5 shrink-0 accent-blue-700" value="${s}" ${sel.includes(s) ? 'checked' : ''}>
       <span class="leading-snug"><b class="text-blue-700 dark:text-sky-400">${s}</b>${rankBadge(s)}
-        <span class="text-[12px] text-slate-600 dark:text-slate-300">${esc(SECTION_TITLES[s] || '')}</span></span>
+        <span class="text-[12px] text-slate-600 dark:text-slate-300">${esc(SECTION_TITLES[s] || '')}</span>${RANK_SCOPE[s] ? `<span class="block text-[10px] text-slate-500 dark:text-slate-400">ランク対象 ${esc(RANK_SCOPE[s])}</span>` : ''}</span>
     </label>`).join('');
   renderRankFilter();
   renderPresets();
@@ -3406,7 +3448,7 @@ function rangeAll(on) {
   renderRankFilter();
 }
 // ── ランクフィルタ（タップでそのランクの題を一括選択/解除）──
-const RANK_ORDER = ['特A', 'A+', 'A', 'B', 'C', '準C', '－'];
+const RANK_ORDER = ['A', 'B', 'C', '－'];
 let rankFilterOn = {};
 function secRank(s) { return SECTION_RANK[s] || '－'; }
 function toggleRankFilter(r) {
