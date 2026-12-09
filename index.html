@@ -367,7 +367,7 @@
 
 <script type="text/plain" id="ankiAppSource">
 'use strict';
-const APP_VER = 'v17';
+const APP_VER = 'v18';
 // 番号と見出し名の間に空白が必要。空白の後に枝番号が続く場合も本文中の参照。
 const JUMIN_TOP_HEADING = /^[ \t　]*(?:〔[ \t　]*([0-9０-９]+)[ \t　]*〕|[\[［][ \t　]*([0-9０-９]+)[ \t　]*[\]］])(?=[ \t　]|$)(?![ \t　]*(?:[⑴-⒇]|[（(][ \t　]*[0-9０-９]+[ \t　]*[）)]))[ \t　]*(.*)$/u;
 const HEADING_ORDER_REVISION = 1;
@@ -704,7 +704,7 @@ function prop(p, name, type) {
 // ── 状態 ──
 let cards = [];
 let baseCards = [];     // 当日読み込んだ全カード（復習の母集団）
-// 2027年受験 住民税 理論ランク表。問題データの読込みと独立して保持する。
+// 2027年受験 住民税 理論ランク表と個別のランク調整。
 const SECTION_RANK = Object.freeze({
   '1-1': 'A',
   '1-2': 'A',
@@ -712,21 +712,21 @@ const SECTION_RANK = Object.freeze({
   '3-1': 'A',
   '3-2': '－',
   '3-3': 'A',
-  '3-4': 'A',
-  '3-5': 'A',
+  '3-4': '特A',
+  '3-5': '特A',
   '3-6': '－',
   '4-1': 'B',
   '4-2': 'B',
   '4-3': 'B',
   '4-4': 'B',
   '4-5': 'B',
-  '5-1': 'A',
+  '5-1': '特A',
   '5-2': 'B',
   '5-3': '－',
   '5-4': '－',
   '6-1': 'B',
   '6-2': 'C',
-  '6-3': 'A',
+  '6-3': '特A',
   '6-4': 'A',
   '6-5': 'A',
   '6-6': '－',
@@ -751,6 +751,7 @@ const RANK_SCOPE = {
   '10-1': '分割基準を除く',
 };
 const RANK_STYLE = {
+  '特A': 'bg-rose-600 text-white',
   'A': 'bg-amber-500 text-white',
   'B': 'bg-sky-600 text-white',
   'C': 'bg-slate-400 text-white',
@@ -3448,7 +3449,7 @@ function rangeAll(on) {
   renderRankFilter();
 }
 // ── ランクフィルタ（タップでそのランクの題を一括選択/解除）──
-const RANK_ORDER = ['A', 'B', 'C', '－'];
+const RANK_ORDER = ['特A', 'A', 'B', 'C', '－'];
 let rankFilterOn = {};
 function secRank(s) { return SECTION_RANK[s] || '－'; }
 function toggleRankFilter(r) {
